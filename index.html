@@ -126,10 +126,10 @@ const DEBT_TYPES=['บัตรเครดิต','สินเชื่อส�
 const INCOME_CATS=['เงินเดือน','OT'];
 const STATUS={Pending:'รอดำเนินการ',Paid:'จ่ายแล้ว',Cancelled:'ยกเลิก'};
 const VERIFY={unverified:'ยังไม่ตรวจสอบ',verified:'ตรวจสอบแล้ว',rejected:'ไม่ผ่าน'};
-const def=()=>({settings:{salary:0,ot:0,debtBudget:0,saving:0,extraSaving:0,invest:0,invest2:0,extraKeep:0,saveTarget:600000,investTarget:160000,startMonth:'2027-01',opening:0,strategy:'avalanche'},
+const def=()=>({settings:{autoPost:'1',salary:0,ot:0,debtBudget:0,saving:0,extraSaving:0,invest:0,invest2:0,extraKeep:0,saveTarget:600000,investTarget:160000,startMonth:'2027-01',opening:0,strategy:'avalanche'},
 categories:['เงินเดือน','OT','ผ่อนสินค้า','Internet/App','อาหาร','เดินทาง','น้ำ/ไฟ/ที่พัก','โทรศัพท์','ชำระหนี้','ออม','ลงทุน','อื่นๆ'],
 expenses:[{id:'e1',name:'ผ่อน Samsung Tab S10+',amount:2000},{id:'e2',name:'Internet + App',amount:2000},{id:'e3',name:'ค่าอาหาร',amount:5000},{id:'e4',name:'ค่าเดินทาง',amount:1000},{id:'e5',name:'ค่าน้ำ/ไฟ/ที่พัก',amount:2000},{id:'e6',name:'ค่าโทรศัพท์ (ยังไม่ระบุ)',amount:0}],
-debts:[],txs:[],seq:{},slips:[],funds:[],goals:[],overrides:{},budgets:{},mask:false,retire:{age:30,retireAge:60,savings:0,monthly:0,ret:5,infl:3,income:20000,life:85}});
+debts:[],txs:[],seq:{},autoDone:{},autoFrom:'',slips:[],funds:[],goals:[],overrides:{},budgets:{},mask:false,retire:{age:30,retireAge:60,savings:0,monthly:0,ret:5,infl:3,income:20000,life:85}});
 let S=load();
 function load(){try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r),d=def();return Object.assign(d,o,{settings:Object.assign(d.settings,o.settings||{})})}}catch(e){}return def()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('บันทึกไม่สำเร็จ: พื้นที่เก็บข้อมูลเต็มหรือถูกบล็อก กรุณา Export JSON ไว้ก่อน')}}
@@ -227,9 +227,9 @@ function renderTx(){
 
 /* ---------- debts ---------- */
 function debtFields(){return[{k:'name',label:'ชื่อเจ้าหนี้',req:1,wide:1},{k:'debtType',label:'ประเภทหนี้',type:'select',options:DEBT_TYPES.map(t=>[t,t])},{k:'priority',label:'ลำดับชำระ (แผนกำหนดเอง)',type:'number'},{k:'initial',label:'ยอดหนี้เริ่มต้น',type:'number'},{k:'start',label:'ยอดคงเหลือ ณ วันที่ตั้งต้น',type:'number'},
-  {k:'rate',label:'ดอกเบี้ย (% ต่อปี)',type:'number'},{k:'monthly',label:'ยอดผ่อนขั้นต่ำ/เดือน',type:'number'},{k:'dueDay',label:'วันครบกำหนด (วันที่ของเดือน)',type:'number'},
+  {k:'rate',label:'ดอกเบี้ย (% ต่อปี)',type:'number'},{k:'monthly',label:'ยอดผ่อนขั้นต่ำ/เดือน',type:'number'},{k:'dueDay',label:'วันครบกำหนด / ตัดเงิน (วันที่ของเดือน)',type:'number'},{k:'auto',label:'ตัดยอดผ่อนอัตโนมัติ',type:'select',options:[['1','ตัดทุกเดือน'],['0','ไม่ตัด']]},
   {k:'loanStart',label:'วันเริ่มสัญญา',type:'date'},{k:'loanEnd',label:'วันสิ้นสุดสัญญา',type:'date'},{k:'status',label:'สถานะ',type:'select',options:[['ผ่อนอยู่','ผ่อนอยู่'],['ปิดแล้ว','ปิดแล้ว']]},{k:'note',label:'หมายเหตุ',wide:1}]}
-function addDebt(){openForm('เพิ่มหนี้',debtFields(),{status:'ผ่อนอยู่'},o=>{if(!o.initial)o.initial=o.start;if(!o.start)o.start=o.initial;S.debts.push(Object.assign({id:'d'+uid()},o))})}
+function addDebt(){openForm('เพิ่มหนี้',debtFields(),{status:'ผ่อนอยู่',auto:'1'},o=>{if(!o.initial)o.initial=o.start;if(!o.start)o.start=o.initial;S.debts.push(Object.assign({id:'d'+uid()},o))})}
 function editDebt(id){const d=S.debts.find(x=>x.id===id);openForm('แก้ไขหนี้',debtFields(),d,o=>{Object.assign(d,o)})}
 function payDebt(id){const d=S.debts.find(x=>x.id===id);openForm('บันทึกชำระหนี้ · '+d.name,txFields(),{date:today(),time:nowTime(),type:'ชำระหนี้',cat:S.categories.includes('ชำระหนี้')?'ชำระหนี้':S.categories[0],status:'Paid',method:METHODS[0],account:'',amount:d.monthly||'',desc:'',debtId:id},txSave(null))}
 function delDebt(id){const n=S.txs.filter(t=>t.debtId===id).length;if(!confirm('ลบหนี้นี้?'+(n?` มี ${n} รายการชำระที่อ้างถึง (รายการจะยังอยู่แต่ไม่ผูกกับหนี้)`:'')))return;S.txs.forEach(t=>{if(t.debtId===id)t.debtId=''});S.debts=S.debts.filter(d=>d.id!==id);save();render()}
@@ -316,8 +316,8 @@ function renderPlan(){
 }
 
 /* ---------- settings ---------- */
-function expFields(){return[{k:'name',label:'ชื่อรายการ',req:1,wide:1},{k:'amount',label:'จำนวนต่อเดือน (บาท)',type:'number'}]}
-function addExp(){openForm('เพิ่มค่าใช้จ่ายประจำ',expFields(),{},o=>{S.expenses.push(Object.assign({id:'e'+uid()},o))})}
+function expFields(){return[{k:'name',label:'ชื่อรายการ',req:1,wide:1},{k:'amount',label:'จำนวนต่อเดือน (บาท)',type:'number'},{k:'day',label:'ตัดทุกวันที่ (1–31)',type:'number'},{k:'auto',label:'ตัดอัตโนมัติ',type:'select',options:[['1','ตัดทุกเดือน'],['0','ไม่ตัด']]}]}
+function addExp(){openForm('เพิ่มค่าใช้จ่ายประจำ',expFields(),{day:1,auto:'1'},o=>{S.expenses.push(Object.assign({id:'e'+uid()},o))})}
 function editExp(id){const e=S.expenses.find(x=>x.id===id);openForm('แก้ไขค่าใช้จ่ายประจำ',expFields(),e,o=>{Object.assign(e,o)})}
 function delExp(id){if(confirm('ลบรายการนี้?')){S.expenses=S.expenses.filter(e=>e.id!==id);save();render()}}
 function addCat(){openForm('เพิ่มหมวดหมู่',[{k:'name',label:'ชื่อหมวดหมู่',req:1,wide:1}],{},o=>{if(S.categories.includes(o.name)){alert('มีหมวดหมู่นี้แล้ว');return false}S.categories.push(o.name)})}
@@ -326,17 +326,17 @@ function delCat(i){const c=S.categories[i];if(S.txs.some(t=>t.cat===c)){alert('�
 function saveSettings(){
   const g=id=>Number(document.getElementById(id).value),n={opening:g('s_open'),saveTarget:g('s_stgt'),investTarget:g('s_itgt')};
   for(const k in n)if(!isFinite(n[k])||n[k]<0){alert('ค่าไม่ถูกต้อง: '+k);return}
-  Object.assign(S.settings,n);save();render();alert('บันทึกการตั้งค่าแล้ว')
+  Object.assign(S.settings,n,{autoPost:document.getElementById('s_auto').value});save();render();alert('บันทึกการตั้งค่าแล้ว')
 }
 function renderSettings(){
   const s=S.settings,exp=sum(S.expenses,e=>e.amount);
   document.getElementById('settings').innerHTML=`<div class="card"><h2>ยอดตั้งต้นและเป้าหมาย</h2><div class="formgrid fg3">
-  <div><label>เงินสดตั้งต้น</label><input id="s_open" type="number" min="0" value="${s.opening}"></div><div><label>เป้าหมายเงินออม</label><input id="s_stgt" type="number" min="0" value="${s.saveTarget}"></div><div><label>เป้าหมายเงินลงทุน</label><input id="s_itgt" type="number" min="0" value="${s.investTarget}"></div></div>
-  <p class="muted">รายรับ รายจ่าย เงินออม และเงินลงทุน นับจากรายการที่บันทึกในหน้า "รายการ" (สถานะ จ่ายแล้ว) ไม่ต้องตั้งค่าล่วงหน้า</p>
+  <div><label>เงินสดตั้งต้น</label><input id="s_open" type="number" min="0" value="${s.opening}"></div><div><label>เป้าหมายเงินออม</label><input id="s_stgt" type="number" min="0" value="${s.saveTarget}"></div><div><label>เป้าหมายเงินลงทุน</label><input id="s_itgt" type="number" min="0" value="${s.investTarget}"></div><div><label>ตัดรายการประจำอัตโนมัติ (ค่าใช้จ่ายประจำ + ยอดผ่อนหนี้)</label><select id="s_auto"><option value="1" ${s.autoPost!=='0'?'selected':''}>เปิด</option><option value="0" ${s.autoPost==='0'?'selected':''}>ปิด</option></select></div></div>
+  <p class="muted">รายรับ รายจ่าย เงินออม และเงินลงทุน นับจากรายการที่บันทึกในหน้า "รายการ" (สถานะ จ่ายแล้ว) · ค่าใช้จ่ายประจำและยอดผ่อนหนี้จะถูกบันทึกให้เองทุกเดือนตามวันที่กำหนด (ทำงานเมื่อเปิดแอป)</p>
   <button class="primary" onclick="saveSettings()">บันทึก</button></div>
-  <div class="section card"><div class="row"><h2>ค่าใช้จ่ายประจำ (ไม่รวมชำระหนี้)</h2><button class="primary" onclick="addExp()">+ เพิ่ม</button></div><div class="scroll"><table><tr><th>รายการ</th><th class="num">บาท/เดือน</th><th></th></tr>`
-  +S.expenses.map(e=>`<tr><td>${esc(e.name)}</td><td class="num">${money(e.amount)}</td><td><div class="acts"><button class="sm" onclick="editExp('${e.id}')">แก้ไข</button><button class="sm danger" onclick="delExp('${e.id}')">ลบ</button></div></td></tr>`).join('')
-  +`<tr><td><b>รวม</b></td><td class="num"><b>${money(exp)}</b></td><td></td></tr></table></div></div>
+  <div class="section card"><div class="row"><h2>ค่าใช้จ่ายประจำ (ไม่รวมชำระหนี้)</h2><button class="primary" onclick="addExp()">+ เพิ่ม</button></div><div class="scroll"><table><tr><th>รายการ</th><th class="num">บาท/เดือน</th><th>ตัดเงิน</th><th></th></tr>`
+  +S.expenses.map(e=>`<tr><td>${esc(e.name)}</td><td class="num">${money(e.amount)}</td><td>${e.auto==='0'?'ไม่ตัด':'ทุกวันที่ '+(e.day||1)}</td><td><div class="acts"><button class="sm" onclick="editExp('${e.id}')">แก้ไข</button><button class="sm danger" onclick="delExp('${e.id}')">ลบ</button></div></td></tr>`).join('')
+  +`<tr><td><b>รวม</b></td><td class="num"><b>${money(exp)}</b></td><td></td><td></td></tr></table></div></div>
   <div class="section card"><div class="row"><h2>หมวดหมู่</h2><button class="primary" onclick="addCat()">+ เพิ่ม</button></div><div class="scroll"><table>`
   +S.categories.map((c,i)=>`<tr><td>${esc(c)}</td><td><div class="acts"><button class="sm" onclick="renameCat(${i})">แก้ไข</button><button class="sm danger" onclick="delCat(${i})">ลบ</button></div></td></tr>`).join('')
   +`</table></div></div>
@@ -495,6 +495,24 @@ function renderBudget(){
   <div class="section card"><h2>ประวัติงบรายเดือน (6 เดือน)</h2><div class="scroll"><table><tr><th>เดือน</th><th class="num">งบรวม</th><th class="num">ใช้จริง</th><th class="num">ส่วนต่าง</th></tr>${hist.map(h=>`<tr><td>${h.key}</td><td class="num">${money(h.b)}</td><td class="num">${money(h.a)}</td><td class="num ${h.b>0&&h.b-h.a<0?'red':''}">${h.b>0?money(h.b-h.a):'—'}</td></tr>`).join('')}</table></div></div>`;
 }
 
+
+/* ---------- recurring auto-post ---------- */
+function runAuto(){
+  if(S.settings.autoPost==='0')return 0;
+  const cur=today().slice(0,7),t=today();if(!S.autoFrom){S.autoFrom=cur}
+  let[y,m]=S.autoFrom.split('-').map(Number);const[cy,cm]=cur.split('-').map(Number);
+  while((cy-y)*12+(cm-m)>11){m++;if(m>12){m=1;y++}}
+  let n=0;const mk=(date,o)=>{const k=date.replaceAll('-','');S.seq[k]=(S.seq[k]||0)+1;S.txs.push(Object.assign({id:'MON-'+k+'-'+String(S.seq[k]).padStart(4,'0'),date,time:'00:00',method:METHODS[0],account:'',status:'Paid',debtId:'',desc:'ตัดอัตโนมัติ (รายการประจำ)',auto:true},o));n++};
+  for(;y<cy||(y===cy&&m<=cm);){
+    const ym=y+'-'+String(m).padStart(2,'0'),dim=new Date(y,m,0).getDate(),dt=d=>ym+'-'+String(Math.min(Math.max(1,Math.round(+d)||1),dim)).padStart(2,'0');
+    S.expenses.forEach(e=>{if(!(+e.amount>0)||e.auto==='0')return;const key='e:'+e.id+':'+ym,date=dt(e.day);if(S.autoDone[key]||date>t)return;S.autoDone[key]=1;mk(date,{type:'รายจ่าย',cat:e.name,amount:+e.amount});if(!S.categories.includes(e.name))S.categories.push(e.name)});
+    S.debts.forEach(d=>{if(!(+d.monthly>0)||d.auto==='0'||!isActive(d))return;const key='d:'+d.id+':'+ym,date=dt(d.dueDay),amt=Math.min(+d.monthly,remaining(d));if(S.autoDone[key]||date>t||amt<=0)return;S.autoDone[key]=1;mk(date,{type:'ชำระหนี้',cat:S.categories.includes('ชำระหนี้')?'ชำระหนี้':d.name,amount:amt,debtId:d.id})});
+    m++;if(m>12){m=1;y++}
+  }
+  if(n){save()}else if(S.autoFrom&&!localStorage.getItem(KEY))save();
+  return n;
+}
+
 /* ---------- insights ---------- */
 function insights(p,rem,rc){
   const a=[],m=today().slice(0,7);
@@ -560,7 +578,7 @@ function render(){
   document.querySelectorAll('main section').forEach(x=>x.classList.toggle('hidden',x.id!==page));
   document.getElementById('maskBtn').textContent=S.mask?'แสดงตัวเลข':'ซ่อนตัวเลข';
 }
-render();themeLabel();
+{const _n=runAuto();render();themeLabel();if(_n)setTimeout(()=>alert('ตัดรายการประจำอัตโนมัติ '+_n+' รายการ ดูได้ที่หน้า "รายการ" (ค้นหา "ตัดอัตโนมัติ")'),400)}document.addEventListener('visibilitychange',()=>{if(!document.hidden&&runAuto())render()});
 
 /* ---------- button icons ---------- */
 (function(){
